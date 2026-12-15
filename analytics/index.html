@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>N8 Code · Analytics</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{font-variant-numeric:tabular-nums;max-width:46rem}
+header,.row,form{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+header{border-bottom:1px solid;padding-bottom:.5rem}
+h1{font-size:2rem;text-align:center;margin:2.4rem 0 1.4rem}
+button,select,input{font:inherit;background:white;color:inherit;border:1px solid #aaa;padding:.3rem .7rem;border-radius:4px}
+button,select{cursor:pointer}button:hover{background:#eee}
+input{min-width:0;flex:1}form{max-width:25rem;margin:auto}form button{background:#171717;color:white}form button:hover{background:#333}
+p{font-size:.93rem;color:#555;text-align:left}#status{text-align:center}
+dl{border-block:1.5px solid;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:.9rem 0}
+dd{margin:0;font-size:1.9rem;line-height:1.25}dt{font-style:italic}
+table.booktabs{width:100%}td:nth-child(2){background:linear-gradient(to right,#e0e9f9 var(--width),transparent var(--width))}
+@media(max-width:510px){body{padding:1rem .8rem}table.booktabs :is(td,th){padding:.3rem .12rem;font-size:.86rem}dt{font-size:.88rem}}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><a href="/">Nathan DeMoss</a><i>Private report</i></header>
+<h1>N8 Code Analytics</h1>
+<form id="login" method="post">
+<input type="password" id="key" aria-label="Dashboard key" placeholder="Dashboard key" autocomplete="current-password" required>
+<button>Unlock</button>
+</form>
+<p id="status" role="status"></p>
+<main hidden>
+<div class="row"><select aria-label="Date range"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+<div><button id="refresh">Refresh</button> <button id="lock">Lock</button></div></div>
+<dl><div><dt>Visits</dt><dd></dd></div><div><dt>Page views</dt><dd></dd></div><div><dt>Installer clicks</dt><dd></dd></div></dl>
+<table class="booktabs"><thead><tr><th>Date (UTC)</th><th class="r">Visits</th><th class="r">Views</th><th class="r">Clicks</th></tr></thead><tbody></tbody></table>
+<p>Visits start on the first page view in a tab or after 30 minutes between views. Installer clicks count the final download button. They don’t confirm completed downloads or installs. Tracking began December 15, 2026. Earlier dates have no data.</p>
+</main>
+<script type="module">
+const $ = s => document.querySelector(s);
+let secret = "", rows = [], version = 0;
+function render(){
+  const data = rows.slice(0,Number($("select").value)).filter(r=>r.date >= "2026-12-15");
+  const fields = ["visits","views","downloads"];
+  const peak = Math.max(1,...data.map(r=>r.visits));
+  document.querySelectorAll("dd").forEach((el,i)=>el.textContent=data.reduce((n,r)=>n+r[fields[i]],0).toLocaleString());
+  $("tbody").replaceChildren(...data.map(r=>{
+    const tr=document.createElement("tr");
+    tr.style.setProperty("--width",100*r.visits/peak+"%");
+    for(const k of ["date",...fields]){
+      const cell=tr.insertCell();
+      cell.textContent=r[k].toLocaleString();
+      if(k!=="date")cell.className="r";
+    }
+    return tr;
+  }));
+}
+function lock(){
+  version++; secret=""; rows=[]; render();
+  $("main").hidden=true; $("form").hidden=false; $("#key").value=""; $("#status").textContent="";
+}
+async function load(){
+  const id=++version;
+  $("#status").textContent="Loading…";
+  try{
+    const res=await fetch("/api/stats",{headers:{Authorization:"Bearer "+secret},cache:"no-store",redirect:"error"});
+    if(id!==version)return;
+    if(res.status===401){lock();$("#status").textContent="Invalid dashboard key.";return}
+    if(!res.ok)throw Error();
+    const result=await res.json();
+    if(id!==version)return;
+    rows=result; render();
+    $("form").hidden=true; $("main").hidden=false; $("#status").textContent="Updated "+new Date().toLocaleTimeString();
+  }catch{if(id===version)$("#status").textContent="Unable to refresh the report. Try again."}
+}
+$("form").onsubmit=e=>{e.preventDefault();secret=$("#key").value.trim();$("#key").value="";load()};
+$("#lock").onclick=lock;
+$("#refresh").onclick=load;
+$("select").onchange=render;
+window.addEventListener("pagehide",lock);
+</script>
+</body>
+</html>
