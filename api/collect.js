@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 export default async function collect(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.headers.origin !== "https://natedemoss.github.io") return res.status(403).end();
+  if (!["https://natedemoss.github.io", "https://www.nilabs.dev", "https://nilabs.dev"].includes(req.headers.origin)) return res.status(403).end();
   res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
   if (req.method !== "POST") return res.status(405).end();
   if (!req.headers["content-type"]?.startsWith("text/plain") ||
