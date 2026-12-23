@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/papermarket", "destination": "https://papermarket-web.vercel.app/papermarket" },
+    { "source": "/papermarket/:path*", "destination": "https://papermarket-web.vercel.app/papermarket/:path*" }
+  ]
+}
